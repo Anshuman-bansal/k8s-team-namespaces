@@ -1,0 +1,34 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Search keeps indexes in memory, so it gets more memory than CPU.
+namespace: search
+
+resources:
+  - ../../base/team
+
+labels:
+  - pairs:
+      team: search
+      cost-center: cc-1002
+
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata:
+        name: team-quota
+      spec:
+        hard:
+          requests.cpu: "6"
+          requests.memory: 24Gi
+          limits.cpu: "12"
+          limits.memory: 48Gi
+          pods: "40"
+  - target:
+      kind: RoleBinding
+      name: team-edit
+    patch: |-
+      - op: replace
+        path: /subjects/0/name
+        value: team-search
