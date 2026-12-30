@@ -1,0 +1,34 @@
+# Values for the opencost/opencost Helm chart, version 2.5.34.
+# Repo: https://opencost.github.io/opencost-helm-chart
+# Everything not set here stays at the chart default.
+#
+# OpenCost reads the same kube-state-metrics data from Prometheus and
+# prices it with the real node prices from the AWS price list. My recording
+# rules in rules/ are the simple version of the same idea, so the two
+# numbers should land in the same range.
+
+opencost:
+  exporter:
+    # Shows up as the cluster name in the OpenCost UI and API.
+    defaultClusterId: shared-eu-central-1
+
+  prometheus:
+    internal:
+      enabled: true
+      # The Prometheus Operator creates this Service for every Prometheus
+      # it runs, so it works whatever the kube-prometheus-stack release is called.
+      serviceName: prometheus-operated
+      namespaceName: monitoring
+      port: 9090
+
+  metrics:
+    serviceMonitor:
+      # Let the cluster Prometheus scrape OpenCost's own cost metrics too.
+      enabled: true
+      # kube-prometheus-stack only scrapes ServiceMonitors with this label.
+      # Change it to match your release name.
+      additionalLabels:
+        release: kube-prometheus-stack
+
+  ui:
+    enabled: true
