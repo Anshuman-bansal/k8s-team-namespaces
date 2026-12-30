@@ -1,0 +1,48 @@
+# I wrote my own Role instead of binding the built-in "edit" ClusterRole.
+# "edit" can delete NetworkPolicies, so a team could remove its own
+# default-deny. This Role can only read policies, quotas and limits.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: team-edit
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log, services, configmaps, secrets, persistentvolumeclaims, serviceaccounts]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments, deployments/scale, statefulsets, statefulsets/scale, replicasets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch, create, update, patch, delete]
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: [get, list, watch, create, update, patch, delete]
+  # Read only: the platform team owns these.
+  - apiGroups: [""]
+    resources: [events, resourcequotas, limitranges]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: team-edit
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: team-edit
+subjects:
+  # The group name comes from the cluster's login (OIDC or EKS access
+  # entries). Each overlay replaces it with the real team group.
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: team

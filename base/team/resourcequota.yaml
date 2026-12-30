@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: team-quota
+spec:
+  # Small default. The overlays patch these numbers per team.
+  hard:
+    requests.cpu: "2"
+    requests.memory: 4Gi
+    limits.cpu: "4"
+    limits.memory: 8Gi
+    pods: "20"
+    persistentvolumeclaims: "5"
+    # Each LoadBalancer Service is a cloud load balancer on the bill.
+    # Teams go through the shared ingress controller instead.
+    services.loadbalancers: "0"
+    services.nodeports: "0"
