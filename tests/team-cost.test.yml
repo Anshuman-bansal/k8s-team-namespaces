@@ -1,0 +1,60 @@
+# promtool unit tests for cost/rules/team-cost.rules.yml
+# Run: promtool test rules tests/team-cost.test.yml
+rule_files:
+  - ../cost/rules/team-cost.rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      # payments: two pods, 0.5 + 1.5 CPU and 2 + 2 GiB
+      - series: 'kube_pod_container_resource_requests{namespace="payments",pod="api-1",container="api",resource="cpu",unit="core"}'
+        values: '0.5x10'
+      - series: 'kube_pod_container_resource_requests{namespace="payments",pod="worker-1",container="worker",resource="cpu",unit="core"}'
+        values: '1.5x10'
+      - series: 'kube_pod_container_resource_requests{namespace="payments",pod="api-1",container="api",resource="memory",unit="byte"}'
+        values: '2147483648x10'
+      - series: 'kube_pod_container_resource_requests{namespace="payments",pod="worker-1",container="worker",resource="memory",unit="byte"}'
+        values: '2147483648x10'
+      # search: one pod, 1 CPU and 8 GiB
+      - series: 'kube_pod_container_resource_requests{namespace="search",pod="index-1",container="index",resource="cpu",unit="core"}'
+        values: '1x10'
+      - series: 'kube_pod_container_resource_requests{namespace="search",pod="index-1",container="index",resource="memory",unit="byte"}'
+        values: '8589934592x10'
+      # kube-system has no team label, so it must not show up in any result.
+      - series: 'kube_pod_container_resource_requests{namespace="kube-system",pod="dns-1",container="dns",resource="cpu",unit="core"}'
+        values: '0.1x10'
+      - series: 'kube_namespace_labels{namespace="payments",label_team="payments"}'
+        values: '1x10'
+      - series: 'kube_namespace_labels{namespace="search",label_team="search"}'
+        values: '1x10'
+      - series: 'kube_namespace_labels{namespace="kube-system"}'
+        values: '1x10'
+
+    promql_expr_test:
+      - expr: team:cpu_requests:cores
+        eval_time: 5m
+        exp_samples:
+          - labels: 'team:cpu_requests:cores{label_team="payments"}'
+            value: 2
+          - labels: 'team:cpu_requests:cores{label_team="search"}'
+            value: 1
+
+      - expr: team:memory_requests:bytes
+        eval_time: 5m
+        exp_samples:
+          - labels: 'team:memory_requests:bytes{label_team="payments"}'
+            value: 4294967296
+          - labels: 'team:memory_requests:bytes{label_team="search"}'
+            value: 8589934592
+
+      # payments: 2 x 0.0435 x 730 + 4 x 0.0035 x 730 = 63.51 + 10.22 = 73.73
+      # search:   1 x 0.0435 x 730 + 8 x 0.0035 x 730 = 31.755 + 20.44 = 52.195
+      - expr: team:cost_monthly:usd
+        eval_time: 5m
+        exp_samples:
+          - labels: 'team:cost_monthly:usd{label_team="payments"}'
+            value: 73.73
+          - labels: 'team:cost_monthly:usd{label_team="search"}'
+            value: 52.195

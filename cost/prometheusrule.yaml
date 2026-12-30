@@ -1,0 +1,39 @@
+# The same rules as cost/rules/team-cost.rules.yml, wrapped for the
+# Prometheus Operator. promtool tests the plain file; tests/test_cost_rules.py
+# fails if the two drift apart, so edit both together.
+#
+# Known gap: finished pods (completed Jobs) still have request metrics until
+# they are deleted, so they are counted too. Good enough for a rough monthly
+# figure.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: team-cost
+  labels:
+    # kube-prometheus-stack only loads rules with release=<its release name>.
+    # Change this if your release is not called kube-prometheus-stack.
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: team-cost
+      rules:
+        - record: team:cpu_requests:cores
+          expr: |
+            sum by (label_team) (
+              sum by (namespace) (kube_pod_container_resource_requests{resource="cpu"})
+              * on (namespace) group_left (label_team)
+              kube_namespace_labels{label_team!=""}
+            )
+
+        - record: team:memory_requests:bytes
+          expr: |
+            sum by (label_team) (
+              sum by (namespace) (kube_pod_container_resource_requests{resource="memory"})
+              * on (namespace) group_left (label_team)
+              kube_namespace_labels{label_team!=""}
+            )
+
+        - record: team:cost_monthly:usd
+          expr: |
+            team:cpu_requests:cores * 0.0435 * 730
+            + team:memory_requests:bytes / 1024 ^ 3 * 0.0035 * 730
